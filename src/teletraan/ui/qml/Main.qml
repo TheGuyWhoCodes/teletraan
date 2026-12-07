@@ -1,0 +1,217 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Window
+import "."
+
+// Layout: query box, LOCAL results as a list, CLOUD results as a grid, footer.
+// Keyboard focus never leaves the query box; arrows move a single selection
+// that can be in either section.
+Window {
+    id: root
+    signal hideRequested()
+
+    width: Theme.windowWidth
+    height: Theme.windowHeight
+    visible: false
+    title: "Teletraan"
+    flags: Qt.FramelessWindowHint
+    color: "transparent"
+
+    readonly property var localModel: teletraan.localResults
+    readonly property var cloudModel: teletraan.cloudResults
+    property string selSection: "local"
+    property int selIndex: 0
+
+    // ------------------------------------------------------------------ selection
+
+    function select(section, index) {
+        selSection = section
+        selIndex = index
+        if (section === "local") localList.positionViewAtIndex(index, ListView.Contain)
+        else cloudGrid.positionViewAtIndex(index, GridView.Contain)
+    }
+
+    function moveVertical(step) {
+        if (selSection === "local") {
+            const next = selIndex + step
+            if (next >= localModel.count) {
+                if (cloudModel.count > 0) select("cloud", 0)
+            } else if (next >= 0) {
+                select("local", next)
+            }
+        } else {
+            const next = selIndex + step * cloudGrid.columns
+            if (next < 0) {
+                if (localModel.count > 0) select("local", localModel.count - 1)
+            } else if (next < cloudModel.count) {
+                select("cloud", next)
+            }
+        }
+    }
+
+    function moveHorizontal(step) {
+        const next = selIndex + step
+        if (next >= 0 && next < cloudModel.count) select("cloud", next)
+    }
+
+    function activate(which) {
+        const model = selSection === "local" ? localModel : cloudModel
+        if (selIndex >= 0 && selIndex < model.count)
+            teletraan.activate(selSection, selIndex, which)
+    }
+
+    function handleKey(e) {
+        const ctrl = (e.modifiers & Qt.ControlModifier) !== 0
+        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+        if (e.key === Qt.Key_Down || (ctrl && e.key === Qt.Key_N)) moveVertical(1)
+        else if (e.key === Qt.Key_Up || (ctrl && e.key === Qt.Key_P)) moveVertical(-1)
+        else if (e.key === Qt.Key_Left && selSection === "cloud") moveHorizontal(-1)
+        else if (e.key === Qt.Key_Right && selSection === "cloud") moveHorizontal(1)
+        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) activate(ctrl ? "secondary" : "primary")
+        else if (ctrl && shift && e.key === Qt.Key_C) activate("copy")
+        else if (e.key === Qt.Key_Escape) { if (field.text.length) field.text = ""; else root.hideRequested() }
+        else return
+        e.accepted = true
+    }
+
+    Connections {
+        target: teletraan
+        function onShown() {
+            field.text = ""
+            root.select("local", 0)
+            field.focusInput()
+        }
+    }
+    Connections {
+        target: root.localModel
+        function onModelReset() { root.select("local", 0) }
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.radius
+        color: Theme.background
+        border.color: root.active ? Theme.borderFocused : Theme.border
+        border.width: 2
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.padding
+            spacing: 10
+
+            SearchField {
+                id: field
+                Layout.fillWidth: true
+                onTextChanged: teletraan.search(text)
+                onKeyPressed: (e) => root.handleKey(e)
+            }
+
+            SectionHeader {
+                Layout.fillWidth: true
+                title: "Local"
+                count: root.localModel.count
+            }
+
+            ListView {
+                id: localList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.localModel
+                delegate: ResultRow {
+                    width: localList.width
+                    selected: root.selSection === "local" && index === root.selIndex
+                    onClicked: { root.select("local", index); root.activate("primary") }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: root.localModel.count === 0
+                    text: field.text ? "No local results" : "Type to search apps and files"
+                    color: Theme.textFaint
+                    font.pixelSize: 14
+                }
+            }
+
+            SectionHeader {
+                Layout.fillWidth: true
+                title: "Cloud"
+                count: root.cloudModel.count
+            }
+
+            GridView {
+                id: cloudGrid
+                readonly property int columns: Math.max(1, Math.floor(width / cellWidth))
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.cardHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                cellWidth: Theme.cardWidth
+                cellHeight: Theme.cardHeight
+                model: root.cloudModel
+                delegate: CloudCard {
+                    width: cloudGrid.cellWidth
+                    height: cloudGrid.cellHeight
+                    selected: root.selSection === "cloud" && index === root.selIndex
+                    onClicked: { root.select("cloud", index); root.activate("primary") }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: root.cloudModel.count === 0
+                    text: "Google Drive, Gmail, Tasks and Calendar results will appear here"
+                    color: Theme.textFaint
+                    font.pixelSize: 13
+                }
+            }
+
+            // Footer: index status on the left, actions for the selection on the right.
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: teletraan.status
+                    color: Theme.textFaint
+                    font.pixelSize: Theme.fontLabel
+                    elide: Text.ElideRight
+                }
+                Text {
+                    // Mention the counts so this re-evaluates when results change.
+                    text: (root.localModel.count, root.cloudModel.count,
+                           teletraan.actionHint(root.selSection, root.selIndex))
+                    color: Theme.textDim
+                    font.pixelSize: Theme.fontLabel
+                }
+            }
+        }
+
+        // Feedback from the last command ("Copied 34 lines of JSON").
+        Rectangle {
+            id: toast
+            visible: teletraan.toast !== ""
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 44
+            width: Math.min(toastText.implicitWidth + 32, parent.width - 2 * Theme.padding)
+            height: toastText.implicitHeight + 18
+            radius: Theme.radiusSmall
+            color: Theme.surface
+            border.color: teletraan.toastIsError ? Theme.error : Theme.ok
+            border.width: 1
+
+            Text {
+                id: toastText
+                anchors.centerIn: parent
+                width: parent.width - 32
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: (teletraan.toastIsError ? "✕  " : "✓  ") + teletraan.toast
+                color: teletraan.toastIsError ? Theme.error : Theme.ok
+                font.pixelSize: Theme.fontTitle - 1
+            }
+        }
+    }
+}

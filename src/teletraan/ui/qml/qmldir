@@ -1,0 +1,5 @@
+singleton Theme 1.0 Theme.qml
+SearchField 1.0 SearchField.qml
+SectionHeader 1.0 SectionHeader.qml
+ResultRow 1.0 ResultRow.qml
+CloudCard 1.0 CloudCard.qml
