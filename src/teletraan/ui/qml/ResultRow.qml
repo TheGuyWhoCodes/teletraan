@@ -44,6 +44,7 @@ Item {
             width: parent.width
             text: row.title
             color: Theme.text
+            font.weight: Font.Medium
             font.pixelSize: Theme.fontTitle
             font.family: Theme.fontFamily
             elide: Text.ElideRight

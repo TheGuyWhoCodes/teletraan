@@ -121,6 +121,8 @@ class FileIndex:
             self._full_crawl()
             self._watch_loop()
         except Exception:
+            if self._stop.is_set():
+                return  # stop() closed inotify under a running crawl; not a crash
             log.exception("file indexer crashed")
             self._on_status("File index stopped (see log)")
 

@@ -17,7 +17,6 @@ Item {
         anchors.margins: 4
         radius: Theme.radiusSmall
         color: card.selected ? Theme.selection : hover.hovered ? Theme.hover : Theme.surface
-        border.color: card.selected ? Theme.accent : "transparent"
 
         Column {
             anchors.fill: parent

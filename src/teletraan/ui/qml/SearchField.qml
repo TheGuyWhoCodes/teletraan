@@ -11,12 +11,35 @@ Rectangle {
 
     height: Theme.queryHeight
     radius: Theme.radiusSmall + 2
-    color: Theme.surface
+    color: "transparent"
+
+    // Logo, drawn in the text color so it follows the theme.
+    Image {
+        id: logo
+        anchors.left: parent.left
+        anchors.leftMargin: 16
+        anchors.verticalCenter: parent.verticalCenter
+        height: Theme.logoSize
+        width: Math.round(height * 166 / 132)   // the logo's aspect ratio
+        sourceSize: Qt.size(width * 2, height * 2)
+        source: "image://tinted/logo/" + encodeURIComponent(String(Theme.text))
+        smooth: true
+    }
+
+    Rectangle {
+        id: separator
+        anchors.left: logo.right
+        anchors.leftMargin: 14
+        anchors.verticalCenter: parent.verticalCenter
+        width: 1
+        height: Theme.logoSize + 4
+        color: Theme.textFaint
+    }
 
     TextInput {
         id: input
         anchors.fill: parent
-        anchors.leftMargin: 16
+        anchors.leftMargin: separator.x + separator.width + 14
         anchors.rightMargin: 16
         verticalAlignment: TextInput.AlignVCenter
         color: Theme.text

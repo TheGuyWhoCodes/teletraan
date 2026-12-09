@@ -10,10 +10,9 @@ Item {
         anchors.left: parent.left
         anchors.leftMargin: 6
         anchors.verticalCenter: parent.verticalCenter
-        text: parent.title.toUpperCase() + (parent.count > 0 ? "  ·  " + parent.count : "")
+        text: parent.title + (parent.count > 0 ? "  ·  " + parent.count : "")
         color: Theme.textFaint
         font.pixelSize: Theme.fontLabel
-        font.letterSpacing: 1.2
-        font.bold: true
+        font.weight: Font.Medium
     }
 }

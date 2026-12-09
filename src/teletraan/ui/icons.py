@@ -58,3 +58,39 @@ class IconProvider(QQuickImageProvider):
                 icon = QIcon.fromTheme(name)
             self._cache[spec] = icon
         return icon
+
+
+ASSETS = os.path.join(os.path.dirname(__file__), "assets")
+
+
+class TintedSvgProvider(QQuickImageProvider):
+    """image://tinted/<name>/<color>: ui/assets/<name>.svg drawn in one color.
+
+    The SVGs are single-color shapes; QML passes Theme colors (e.g. "#f2f2f3")
+    so artwork follows the theme instead of being baked in.
+    """
+
+    def __init__(self):
+        super().__init__(QQuickImageProvider.ImageType.Image)
+
+    def requestImage(self, id_, size, requested_size):
+        from PySide6.QtCore import QByteArray, Qt
+        from PySide6.QtGui import QColor, QImage, QPainter
+        from PySide6.QtSvg import QSvgRenderer
+
+        name, _, color = unquote(id_).partition("/")
+        with open(os.path.join(ASSETS, os.path.basename(name) + ".svg"), encoding="utf-8") as f:
+            svg = f.read()
+        renderer = QSvgRenderer(QByteArray(svg.encode()))
+        target = requested_size if requested_size.isValid() and not requested_size.isEmpty() \
+            else renderer.defaultSize() * 2
+        image = QImage(target, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        renderer.render(painter)
+        # Keep the shape's alpha, replace its color.
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+        painter.fillRect(image.rect(), QColor(color or "#ffffff"))
+        painter.end()
+        return image

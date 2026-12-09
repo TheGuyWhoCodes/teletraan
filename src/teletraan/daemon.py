@@ -14,7 +14,7 @@ from pathlib import Path
 import shiboken6
 
 from PySide6.QtCore import QObject, QTimer, QUrl
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication
 from PySide6.QtNetwork import QLocalServer
 from PySide6.QtQml import QQmlApplicationEngine
 
@@ -26,7 +26,7 @@ from teletraan.providers.json_tools import JsonProvider
 from teletraan.search.engine import SearchEngine
 from teletraan.search.frecency import Frecency
 from teletraan.ui.bridge import Controller
-from teletraan.ui.icons import IconProvider, configure_icon_theme
+from teletraan.ui.icons import IconProvider, TintedSvgProvider, configure_icon_theme
 
 log = logging.getLogger("teletraan")
 QML_MAIN = Path(__file__).parent / "ui" / "qml" / "Main.qml"
@@ -109,6 +109,23 @@ def _listen(handle) -> QLocalServer:
     return server
 
 
+FONT_DIR = Path(__file__).parent / "ui" / "fonts"
+
+
+def _load_fonts(app: QGuiApplication) -> None:
+    """Register the bundled Inter and make it the default for every Text."""
+    families = set()
+    for path in sorted(FONT_DIR.glob("*.ttf")):
+        font_id = QFontDatabase.addApplicationFont(str(path))
+        if font_id < 0:
+            log.warning("could not load font %s", path.name)
+        families.update(QFontDatabase.applicationFontFamilies(font_id))
+    if "Inter" in families:
+        font = QFont("Inter")
+        font.setHintingPreference(QFont.PreferNoHinting)  # Inter is designed unhinted
+        app.setFont(font)
+
+
 def run(show: bool) -> int:
     _setup_logging()
     cfg = config.load()
@@ -119,6 +136,7 @@ def run(show: bool) -> int:
     app.setDesktopFileName("teletraan")
     app.setQuitOnLastWindowClosed(False)
     configure_icon_theme()
+    _load_fonts(app)
 
     frecency = Frecency(config.DATA_DIR / "teletraan.db")
     controller_ref: list[Controller] = []  # the index reports status before the controller exists
@@ -131,6 +149,7 @@ def run(show: bool) -> int:
 
     qml = QQmlApplicationEngine()
     qml.addImageProvider("icon", IconProvider())
+    qml.addImageProvider("tinted", TintedSvgProvider())
     qml.rootContext().setContextProperty("teletraan", controller)
     qml.load(QUrl.fromLocalFile(str(QML_MAIN)))
     if not qml.rootObjects():

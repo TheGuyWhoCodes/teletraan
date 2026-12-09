@@ -10,29 +10,30 @@ QtObject {
     readonly property int radius: 18
     readonly property int padding: 16
 
-    // Palette
-    readonly property color background: "#15111f"
-    readonly property color surface: "#221a33"
-    readonly property color border: "#3a3050"
-    readonly property color borderFocused: "#ff5c8a"
+    // Palette: dark frosted glass. GNOME can't blur what's behind a window,
+    // so the "frost" is a translucent grey with a soft top-down sheen.
+    readonly property color glassTop: "#d92a2a2e"      // 85% opaque
+    readonly property color glassBottom: "#e01c1c1f"   // 88% opaque
+    readonly property color surface: "#0fffffff"       // white at 6%
     readonly property color accent: "#ff5c8a"
-    readonly property color selection: "#40ff5c8a"   // accent at 25%
-    readonly property color hover: "#1aff5c8a"       // accent at 10%
-    readonly property color text: "#f4ecff"
-    readonly property color textDim: "#9a8bb8"
-    readonly property color textFaint: "#6c5f86"
-    readonly property color ok: "#7dffb0"
+    readonly property color selection: "#1fffffff"     // white at 12%
+    readonly property color hover: "#0affffff"         // white at 4%
+    readonly property color text: "#f2f2f3"
+    readonly property color textDim: "#a1a1a6"
+    readonly property color textFaint: "#6e6e74"
+    readonly property color ok: "#7ddca0"
     readonly property color error: "#ff7b7b"
 
-    // Type
-    readonly property string fontFamily: ""         // "" = system default
-    readonly property int fontQuery: 22
-    readonly property int fontTitle: 15
-    readonly property int fontSubtitle: 11
-    readonly property int fontLabel: 11
+    // Type: Inter is bundled in ui/fonts and is the app-wide default
+    readonly property string fontFamily: "Inter"
+    readonly property int fontQuery: 21
+    readonly property int fontTitle: 14
+    readonly property int fontSubtitle: 12
+    readonly property int fontLabel: 12
 
     // Results
     readonly property int queryHeight: 52
+    readonly property int logoSize: 25
     readonly property int rowHeight: 46
     readonly property int iconSize: 28
     readonly property int radiusSmall: 10

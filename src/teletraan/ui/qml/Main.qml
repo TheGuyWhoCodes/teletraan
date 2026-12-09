@@ -92,9 +92,10 @@ Window {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color: Theme.background
-        border.color: root.active ? Theme.borderFocused : Theme.border
-        border.width: 2
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Theme.glassTop }
+            GradientStop { position: 1.0; color: Theme.glassBottom }
+        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -106,6 +107,14 @@ Window {
                 Layout.fillWidth: true
                 onTextChanged: teletraan.search(text)
                 onKeyPressed: (e) => root.handleKey(e)
+            }
+
+            Rectangle {   // hairline under the query
+                Layout.fillWidth: true
+                Layout.leftMargin: -Theme.padding
+                Layout.rightMargin: -Theme.padding
+                height: 1
+                color: Theme.selection
             }
 
             SectionHeader {
@@ -198,9 +207,7 @@ Window {
             width: Math.min(toastText.implicitWidth + 32, parent.width - 2 * Theme.padding)
             height: toastText.implicitHeight + 18
             radius: Theme.radiusSmall
-            color: Theme.surface
-            border.color: teletraan.toastIsError ? Theme.error : Theme.ok
-            border.width: 1
+            color: "#f02a2a2e"
 
             Text {
                 id: toastText
