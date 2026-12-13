@@ -20,6 +20,7 @@ class Controller(QObject):
     activated = Signal()    # an action ran: the window should hide
     statusChanged = Signal()
     toastChanged = Signal()
+    cloudSearchingChanged = Signal()
     _statusPosted = Signal(str)  # thread-safe way for background work to set the status
 
     def __init__(self, engine: SearchEngine, frecency: Frecency):
@@ -29,6 +30,7 @@ class Controller(QObject):
         self._models = {Section.LOCAL: ResultModel(self), Section.CLOUD: ResultModel(self)}
         self._applied_generation = {s: 0 for s in Section}
         self._query = ""
+        self._cloud_pending = 0  # cloud providers still searching the current query
         self._status = ""
         self._toast = ""
         self._toast_error = False
@@ -45,6 +47,13 @@ class Controller(QObject):
     status = Property(str, lambda self: self._status, notify=statusChanged)
     toast = Property(str, lambda self: self._toast, notify=toastChanged)
     toastIsError = Property(bool, lambda self: self._toast_error, notify=toastChanged)
+    cloudSearching = Property(bool, lambda self: self._cloud_pending > 0, notify=cloudSearchingChanged)
+
+    def _set_cloud_pending(self, n: int) -> None:
+        was = self._cloud_pending > 0
+        self._cloud_pending = max(0, n)
+        if was != (self._cloud_pending > 0):
+            self.cloudSearchingChanged.emit()
 
     def _set_toast(self, message: str, error: bool = False) -> None:
         self._hide_timer.stop()
@@ -65,7 +74,7 @@ class Controller(QObject):
     def search(self, text: str) -> None:
         self._query = text
         self._set_toast("")
-        self._engine.search(text)
+        self._set_cloud_pending(self._engine.search(text))
 
     def _actions(self, result: Result) -> list[Action]:
         if isinstance(result.payload, Command):
@@ -127,3 +136,6 @@ class Controller(QObject):
             model.set_results(update.results)
         else:
             model.append_results(update.results)
+        # After the cards are in, so "No cloud results" never flashes in between.
+        if update.section is Section.CLOUD:
+            self._set_cloud_pending(self._cloud_pending - 1)

@@ -13,6 +13,7 @@ answers, without waiting for the slowest one.
 """
 
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QObject, Signal
@@ -61,18 +62,25 @@ class SearchEngine(QObject):
         self._pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="search")
         self.generation = 0
 
-    def search(self, query: str) -> None:
+    def search(self, query: str) -> int:
+        """Start searching. Returns how many cloud updates to expect for this query."""
         self.generation += 1
         gen = self.generation
-        if not query.strip():
+        stripped = query.strip()
+        if not stripped:
             for section in Section:
                 self.updated.emit(SearchUpdate(gen, section, []))
-            return
-        local = [p for p in self.providers.values() if p.section is Section.LOCAL]
+            return 0
+        local = [p for p in self.providers.values()
+                 if p.section is Section.LOCAL and len(stripped) >= p.min_query]
         self._pool.submit(self._search_local, gen, query, local)
-        for provider in self.providers.values():
-            if provider.section is Section.CLOUD:
-                self._pool.submit(self._search_cloud, gen, query, provider)
+        cloud = [p for p in self.providers.values()
+                 if p.section is Section.CLOUD and len(stripped) >= p.min_query]
+        if not cloud:
+            self.updated.emit(SearchUpdate(gen, Section.CLOUD, []))
+        for provider in cloud:
+            self._pool.submit(self._search_cloud, gen, query, provider)
+        return len(cloud)
 
     def shutdown(self) -> None:
         self.generation += 1  # cancels everything in flight
@@ -103,6 +111,12 @@ class SearchEngine(QObject):
         def cancelled() -> bool:
             return gen != self.generation
 
+        # Wait for a pause in typing so every keystroke doesn't cost an API call.
+        deadline = time.monotonic() + provider.delay
+        while time.monotonic() < deadline:
+            if cancelled():
+                return
+            time.sleep(0.02)
         results = self._safe_search(provider, query, cancelled)
         if not cancelled():
             # Emit even when empty: the first answer for a new query clears old cards.

@@ -18,6 +18,8 @@ class Provider:
     title: str = ""        # human name, also matched for commands ("JSON" -> "json format")
     section: Section = Section.LOCAL
     weight: float = 0.0    # added to every result's score, to nudge a whole source
+    min_query: int = 1     # shorter queries skip this provider (no API call for "a")
+    delay: float = 0.0     # seconds of no typing before searching (cloud APIs: ~0.25)
 
     def start(self) -> None:
         """Called once when the daemon starts (begin indexing, connect, ...)."""

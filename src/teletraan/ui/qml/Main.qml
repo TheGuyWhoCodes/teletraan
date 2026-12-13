@@ -161,6 +161,9 @@ Window {
                 cellWidth: Theme.cardWidth
                 cellHeight: Theme.cardHeight
                 model: root.cloudModel
+                // Cards from the previous query stay until the new answer arrives: dim them meanwhile.
+                opacity: teletraan.cloudSearching && root.cloudModel.count > 0 ? 0.45 : 1.0
+                Behavior on opacity { NumberAnimation { duration: 120 } }
                 delegate: CloudCard {
                     width: cloudGrid.cellWidth
                     height: cloudGrid.cellHeight
@@ -171,7 +174,9 @@ Window {
                 Text {
                     anchors.centerIn: parent
                     visible: root.cloudModel.count === 0
-                    text: "Google Drive, Gmail, Tasks and Calendar results will appear here"
+                    text: teletraan.cloudSearching ? "Searching Gmail…"
+                        : field.text.trim().length >= 3 ? "No cloud results"
+                        : "Gmail results appear after 3 letters"
                     color: Theme.textFaint
                     font.pixelSize: 13
                 }

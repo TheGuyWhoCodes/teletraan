@@ -22,6 +22,7 @@ from teletraan import config, ipc
 from teletraan.index.files import FileIndex
 from teletraan.providers.apps import AppsProvider
 from teletraan.providers.files import FilesProvider
+from teletraan.providers.gmail import GmailProvider
 from teletraan.providers.json_tools import JsonProvider
 from teletraan.search.engine import SearchEngine
 from teletraan.search.frecency import Frecency
@@ -142,7 +143,7 @@ def run(show: bool) -> int:
     controller_ref: list[Controller] = []  # the index reports status before the controller exists
     file_index = FileIndex(cfg.files, config.CACHE_DIR / "files.db",
                            on_status=lambda s: controller_ref and controller_ref[0].post_status(s))
-    providers = [AppsProvider(), FilesProvider(file_index), JsonProvider()]
+    providers = [AppsProvider(), FilesProvider(file_index), JsonProvider(), GmailProvider()]
     engine = SearchEngine(providers, frecency)
     controller = Controller(engine, frecency)
     controller_ref.append(controller)

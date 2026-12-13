@@ -6,6 +6,9 @@
   teletraan reindex    rebuild the file index from scratch
   teletraan daemon     start the daemon without showing the window
 
+  teletraan google login|logout|status   manage the Google sign-in
+  teletraan gmail <query>                test Gmail search from the terminal
+
 Bind `teletraan` to a GNOME custom shortcut. If a daemon is running, this
 process just forwards the command over a socket and exits within milliseconds.
 """
@@ -19,6 +22,12 @@ COMMANDS = ("toggle", "show", "quit", "reindex", "daemon")
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("google", "gmail"):
+        from teletraan.cloud import cli as cloud_cli
+
+        return cloud_cli.main(argv)
+
     parser = argparse.ArgumentParser(prog="teletraan", description="Raycast-style launcher for Linux")
     parser.add_argument("command", nargs="?", default="toggle", choices=COMMANDS)
     args = parser.parse_args(argv)
