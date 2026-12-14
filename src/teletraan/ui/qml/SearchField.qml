@@ -36,10 +36,32 @@ Rectangle {
         color: Theme.textFaint
     }
 
+    // The scope chip: "Tasks" when searching only one source (Backspace removes it).
+    Rectangle {
+        id: chip
+        visible: teletraan.scopeTitle !== ""
+        anchors.left: separator.right
+        anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        width: visible ? chipText.implicitWidth + 20 : 0
+        height: 28
+        radius: 8
+        color: Theme.selection
+
+        Text {
+            id: chipText
+            anchors.centerIn: parent
+            text: teletraan.scopeTitle
+            color: Theme.text
+            font.pixelSize: Theme.fontTitle
+            font.weight: Font.Medium
+        }
+    }
+
     TextInput {
         id: input
         anchors.fill: parent
-        anchors.leftMargin: separator.x + separator.width + 14
+        anchors.leftMargin: (chip.visible ? chip.x + chip.width : separator.x + separator.width) + 12
         anchors.rightMargin: 16
         verticalAlignment: TextInput.AlignVCenter
         color: Theme.text
@@ -52,7 +74,7 @@ Rectangle {
         Text {
             visible: !input.text
             anchors.verticalCenter: parent.verticalCenter
-            text: "Search apps and files…"
+            text: teletraan.scopePlaceholder || "Search apps and files…"
             color: Theme.textFaint
             font: input.font
         }

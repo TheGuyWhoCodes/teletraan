@@ -31,6 +31,7 @@ def _pretty_dir(path: str) -> str:
 class FilesProvider(Provider):
     name = "files"
     title = "Files"
+    keywords = ("f", "files")
 
     def __init__(self, index: FileIndex):
         self._index = index

@@ -20,6 +20,10 @@ class Provider:
     weight: float = 0.0    # added to every result's score, to nudge a whole source
     min_query: int = 1     # shorter queries skip this provider (no API call for "a")
     delay: float = 0.0     # seconds of no typing before searching (cloud APIs: ~0.25)
+    # Typing one of these then a space searches only this provider ("t buy milk").
+    # Overridable in config.toml under [keywords].
+    keywords: tuple[str, ...] = ()
+    placeholder: str = ""  # search box hint inside this provider's scope
 
     def start(self) -> None:
         """Called once when the daemon starts (begin indexing, connect, ...)."""
@@ -37,6 +41,11 @@ class Provider:
         query itself is something you handle (pasted JSON, a math expression, a URL).
         """
         return []
+
+    @property
+    def searches(self) -> bool:
+        """False for command-only providers (they don't override search)."""
+        return type(self).search is not Provider.search
 
     def commands(self) -> list[Command]:
         """Commands available right now. Called on every search: keep it cheap.

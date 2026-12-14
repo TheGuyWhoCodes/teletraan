@@ -39,4 +39,5 @@ QtObject {
     readonly property int radiusSmall: 10
     readonly property int cardWidth: 172
     readonly property int cardHeight: 104
+    readonly property int formWidth: 280
 }

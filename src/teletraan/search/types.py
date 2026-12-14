@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Callable
 
+from teletraan.search.params import Param, Resolved
+
 
 class Section(str, Enum):
     """Where a result is shown: local results as a list, cloud results as a grid below."""
@@ -36,10 +38,27 @@ class Command:
 
     id: str                                   # unique within the provider, e.g. "next"
     title: str
-    run: Callable[[], "Feedback | None"]      # called on the main thread
+    # No params: run(). With params: run(values), values keyed by Param.name.
+    run: Callable[..., "Feedback | None"]
     subtitle: str = ""
     keywords: tuple[str, ...] = ()
     icon: str = "system-run"
+    params: tuple[Param, ...] = ()
+    input: str = ""          # the param that gets the free text ("buy milk"), if any
+    background: bool = False # run on a worker thread (network calls); else the main thread
+
+    @property
+    def needs_input(self) -> bool:
+        return bool(self.params)
+
+
+@dataclass(slots=True)
+class Invocation:
+    """A command with parameter values, as shown in a scope and the side panel."""
+
+    command: Command
+    provider: str
+    resolved: Resolved
 
 
 @dataclass(slots=True)
@@ -60,3 +79,4 @@ class SearchUpdate:
     generation: int  # which query this answers; stale generations are dropped
     section: Section
     results: list[Result]
+    slow: bool = False  # from a delayed/network source; the UI counts these to show "Searching…"

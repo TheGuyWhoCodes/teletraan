@@ -29,6 +29,7 @@ Window {
         selIndex = index
         if (section === "local") localList.positionViewAtIndex(index, ListView.Contain)
         else cloudGrid.positionViewAtIndex(index, GridView.Contain)
+        teletraan.selectionChanged(section, index)   // shows the side panel for commands
     }
 
     function moveVertical(step) {
@@ -69,7 +70,18 @@ Window {
         else if (e.key === Qt.Key_Right && selSection === "cloud") moveHorizontal(1)
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) activate(ctrl ? "secondary" : "primary")
         else if (ctrl && shift && e.key === Qt.Key_C) activate("copy")
-        else if (e.key === Qt.Key_Escape) { if (field.text.length) field.text = ""; else root.hideRequested() }
+        else if (e.key === Qt.Key_Tab) {
+            // Into the side panel if there is one, else search only the selected result's source.
+            if (teletraan.formVisible) formPanel.focusFirst()
+            else teletraan.enterScope(selSection, selIndex)
+        }
+        else if (e.key === Qt.Key_Backspace && field.text.length === 0 && teletraan.scopeTitle !== "")
+            teletraan.clearScope()
+        else if (e.key === Qt.Key_Escape) {
+            if (field.text.length) field.text = ""
+            else if (teletraan.scopeTitle !== "") teletraan.clearScope()
+            else root.hideRequested()
+        }
         else return
         e.accepted = true
     }
@@ -81,6 +93,11 @@ Window {
             root.select("local", 0)
             field.focusInput()
         }
+        function onQueryReplaced(text) {
+            field.text = text
+            field.focusInput()
+        }
+        function onFocusForm() { formPanel.focusFirst() }
     }
     Connections {
         target: root.localModel
@@ -117,68 +134,94 @@ Window {
                 color: Theme.selection
             }
 
-            SectionHeader {
-                Layout.fillWidth: true
-                title: "Local"
-                count: root.localModel.count
-            }
-
-            ListView {
-                id: localList
+            // Results on the left; the side panel for a command's details on the right.
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                model: root.localModel
-                delegate: ResultRow {
-                    width: localList.width
-                    selected: root.selSection === "local" && index === root.selIndex
-                    onClicked: { root.select("local", index); root.activate("primary") }
+                spacing: 12
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 10
+
+                    SectionHeader {
+                        Layout.fillWidth: true
+                        title: teletraan.scopeTitle || "Local"
+                        count: root.localModel.count
+                    }
+
+                    ListView {
+                        id: localList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: root.localModel
+                        delegate: ResultRow {
+                            width: localList.width
+                            selected: root.selSection === "local" && index === root.selIndex
+                            onClicked: { root.select("local", index); root.activate("primary") }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: root.localModel.count === 0
+                            text: teletraan.searching ? "Searching " + teletraan.scopeTitle + "…"
+                                : teletraan.scopeTitle !== "" ? (field.text ? "No results" : "Type to search " + teletraan.scopeTitle)
+                                : field.text ? "No local results" : "Type to search apps and files"
+                            color: Theme.textFaint
+                            font.pixelSize: 14
+                        }
+                    }
+
+                    SectionHeader {
+                        Layout.fillWidth: true
+                        visible: teletraan.scopeTitle === ""   // a scope shows one source, in the list
+                        title: "Cloud"
+                        count: root.cloudModel.count
+                    }
+
+                    GridView {
+                        id: cloudGrid
+                        readonly property int columns: Math.max(1, Math.floor(width / cellWidth))
+                        visible: teletraan.scopeTitle === ""
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.cardHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        cellWidth: Theme.cardWidth
+                        cellHeight: Theme.cardHeight
+                        model: root.cloudModel
+                        // Cards from the previous query stay until the new answer arrives: dim them meanwhile.
+                        opacity: teletraan.searching && root.cloudModel.count > 0 ? 0.45 : 1.0
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        delegate: CloudCard {
+                            width: cloudGrid.cellWidth
+                            height: cloudGrid.cellHeight
+                            selected: root.selSection === "cloud" && index === root.selIndex
+                            onClicked: { root.select("cloud", index); root.activate("primary") }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: root.cloudModel.count === 0
+                            text: teletraan.searching ? "Searching Gmail…"
+                                : field.text.trim().length >= 3 ? "No cloud results"
+                                : "Gmail results appear after 3 letters"
+                            color: Theme.textFaint
+                            font.pixelSize: 13
+                        }
+                    }
                 }
 
-                Text {
-                    anchors.centerIn: parent
-                    visible: root.localModel.count === 0
-                    text: field.text ? "No local results" : "Type to search apps and files"
-                    color: Theme.textFaint
-                    font.pixelSize: 14
-                }
-            }
-
-            SectionHeader {
-                Layout.fillWidth: true
-                title: "Cloud"
-                count: root.cloudModel.count
-            }
-
-            GridView {
-                id: cloudGrid
-                readonly property int columns: Math.max(1, Math.floor(width / cellWidth))
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.cardHeight
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                cellWidth: Theme.cardWidth
-                cellHeight: Theme.cardHeight
-                model: root.cloudModel
-                // Cards from the previous query stay until the new answer arrives: dim them meanwhile.
-                opacity: teletraan.cloudSearching && root.cloudModel.count > 0 ? 0.45 : 1.0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
-                delegate: CloudCard {
-                    width: cloudGrid.cellWidth
-                    height: cloudGrid.cellHeight
-                    selected: root.selSection === "cloud" && index === root.selIndex
-                    onClicked: { root.select("cloud", index); root.activate("primary") }
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    visible: root.cloudModel.count === 0
-                    text: teletraan.cloudSearching ? "Searching Gmail…"
-                        : field.text.trim().length >= 3 ? "No cloud results"
-                        : "Gmail results appear after 3 letters"
-                    color: Theme.textFaint
-                    font.pixelSize: 13
+                FormPanel {
+                    id: formPanel
+                    visible: teletraan.formVisible
+                    Layout.preferredWidth: Theme.formWidth
+                    Layout.fillHeight: true
+                    onSubmit: teletraan.submitForm()
+                    onLeave: field.focusInput()
                 }
             }
 

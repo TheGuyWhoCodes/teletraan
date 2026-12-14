@@ -6,8 +6,8 @@ Console, download its JSON to ~/.config/teletraan/google-client.json, then run
 ~/.local/share/teletraan/google-token.json (readable only by you) and refreshed
 automatically.
 
-All scopes are read-only and requested together, so one consent covers every
-Google source. An API still has to be enabled in the Cloud project before its
+All scopes are requested together, so one consent covers every Google source.
+Everything is read-only except Tasks, which Teletraan adds to and completes. An API still has to be enabled in the Cloud project before its
 calls work.
 """
 
@@ -26,7 +26,7 @@ TOKEN_FILE = config.DATA_DIR / "google-token.json"
 SCOPES = [
     "https://www.googleapis.com/auth/gmail.readonly",
     "https://www.googleapis.com/auth/drive.readonly",
-    "https://www.googleapis.com/auth/tasks.readonly",
+    "https://www.googleapis.com/auth/tasks",
     "https://www.googleapis.com/auth/calendar.readonly",
 ]
 
@@ -98,7 +98,9 @@ class GoogleSession:
 
                 if not TOKEN_FILE.exists():
                     raise NotSignedIn("not signed in to Google: run `teletraan google login`")
-                creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
+                # The scopes this token was actually granted. Asking for more here
+                # would make the refresh fail; new scopes need a new login.
+                creds = Credentials.from_authorized_user_file(str(TOKEN_FILE))
                 session = AuthorizedSession(creds)
                 # Enough pooled connections for a burst of parallel metadata fetches.
                 session.mount("https://", HTTPAdapter(pool_connections=4, pool_maxsize=24))
@@ -106,15 +108,27 @@ class GoogleSession:
             return self._session
 
     def get(self, url: str, **params):
+        return self.request("GET", url, params=params)
+
+    def request(self, method: str, url: str, params: dict | None = None, json: dict | None = None):
         session = self._authorized()
         token_before = session.credentials.token
-        response = session.get(url, params=params or None, timeout=self.timeout)
+        response = session.request(method, url, params=params or None, json=json, timeout=self.timeout)
         if session.credentials.token != token_before:
             _save(session.credentials)  # it refreshed: keep the new access token
         if response.status_code == 401:
             raise NotSignedIn("Google rejected the token: run `teletraan google login` again")
+        if response.status_code == 403 and "insufficient" in response.text.lower():
+            raise NotSignedIn("Teletraan needs more Google access: run `teletraan google login` again")
         response.raise_for_status()
         return response
+
+    def has_scope(self, scope: str) -> bool:
+        """Whether the saved token was granted `scope` (False when not signed in)."""
+        try:
+            return scope in (self._authorized().credentials.scopes or ())
+        except NotSignedIn:
+            return False
 
     def close(self) -> None:
         with self._lock:

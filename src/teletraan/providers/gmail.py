@@ -34,6 +34,7 @@ class GmailProvider(Provider):
     section = Section.CLOUD
     min_query = 3       # Gmail matches whole words; "ab" is rarely what you want
     delay = 0.25
+    keywords = ("gm", "mail")
 
     def __init__(self, limit: int = 12):
         self._limit = limit

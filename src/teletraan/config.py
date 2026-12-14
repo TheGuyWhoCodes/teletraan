@@ -7,6 +7,10 @@ Example:
     exclude = ["/SteamLibrary/", "*.iso"]   # gitignore syntax, relative to each root
     include_hidden = false
     use_ignore_files = true                 # honour .gitignore / .ignore / .teletraanignore
+
+    [keywords]                              # type one + space to search only that source
+    tasks = ["t", "todo"]
+    gmail = ["gm"]
 """
 
 import logging
@@ -40,6 +44,7 @@ class FileSearchConfig:
 @dataclass
 class Config:
     files: FileSearchConfig = field(default_factory=FileSearchConfig)
+    keywords: dict[str, list[str]] = field(default_factory=dict)  # provider name -> keywords
 
 
 def load(path: Path = CONFIG_FILE) -> Config:
@@ -58,4 +63,6 @@ def load(path: Path = CONFIG_FILE) -> Config:
     cfg.files.exclude = list(files.get("exclude", cfg.files.exclude))
     cfg.files.include_hidden = bool(files.get("include_hidden", cfg.files.include_hidden))
     cfg.files.use_ignore_files = bool(files.get("use_ignore_files", cfg.files.use_ignore_files))
+    cfg.keywords = {name: [str(k) for k in (v if isinstance(v, list) else [v])]
+                    for name, v in raw.get("keywords", {}).items()}
     return cfg
